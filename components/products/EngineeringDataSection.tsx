@@ -220,6 +220,7 @@ function buildSeriesForKind(
 
     const labelIndex = getSeriesLabelIndex(table);
     const labelHeader = table.columns[labelIndex] ?? 'Series';
+    const pressureClass = table.title.match(/\b(?:ANSI )?Class \d+\b/i)?.[0];
 
     table.rows.forEach((row) => {
       const rawLabel = row[labelIndex] ?? row[0] ?? '';
@@ -232,9 +233,10 @@ function buildSeriesForKind(
         .sort((a, b) => a.x - b.x);
 
       if (rawLabel && points.length >= 2) {
+        const sizeLabel = getDisplayLabel(rawLabel, labelHeader);
         series.push({
-          label: rawLabel,
-          displayLabel: getDisplayLabel(rawLabel, labelHeader),
+          label: pressureClass ? `${table.id}:${rawLabel}` : rawLabel,
+          displayLabel: pressureClass ? `${sizeLabel} · ${pressureClass}` : sizeLabel,
           points,
         });
       }
@@ -318,8 +320,9 @@ function buildChartGroup(
       label: 'Cv / Flow',
       eyebrow: 'Interactive flow visualization',
       title: 'Cv vs. Disc Angle',
-      description:
-        'Select a valve size to visualize published PDC Cv data across the available disc-angle range. Refer to the engineering tables below for exact published values.',
+      description: sourceText.includes('derived cv')
+        ? 'The 90° values are published full-open Cv values. Intermediate values are derived from the normalized Cv curve and are approximate.'
+        : 'Select a valve size to visualize published PDC Cv data across the available disc-angle range. Refer to the engineering tables below for exact published values.',
       selectorLabel: /model/i.test(labelHeader) ? 'Model' : 'Valve size',
       xAxisLabel: 'Disc angle (°)',
       yAxisLabel: 'Cv',
