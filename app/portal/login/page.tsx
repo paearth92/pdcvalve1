@@ -29,6 +29,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
         <Link className={`${buttonClass} w-full sm:w-auto`} href="/portal/signup">Sign up</Link>
       </div>}
+      {!admin && <Link className={`w-fit text-sm ${linkClass}`} href="/portal/verify-email">Enter your signup code</Link>}
       <p className="text-xs leading-relaxed text-[#526b5e]"><Link className={linkClass} href="/contact">Contact PDC</Link> for help with an existing account.</p>
     </AuthShell>
   );

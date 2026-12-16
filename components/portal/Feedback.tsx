@@ -1,12 +1,12 @@
 import { Notice } from './ui';
 
 const notices: Record<string, string> = {
-  verify_signup: 'Check your work email and open the confirmation link in this browser. Once your email is verified, PDC can approve access to your company account.',
+  verify_signup: 'Check your work email for a verification code. Once your email is verified, PDC can approve access to your company account.',
   signup_approved: 'The customer can now access their company account.',
   signup_declined: 'The signup was declined.',
   recovery_sent: 'If an eligible account exists for that email address, a password reset link will arrive shortly.',
   reset_sent: 'If an eligible account exists for that email address, a password reset link will arrive shortly.',
-  password_reset_requested: 'If an eligible account exists for that email address, a password reset link will arrive shortly.',
+  password_reset_requested: 'If an eligible account exists for that email address, a password reset code will arrive shortly.',
   password_reset: 'Your password was reset. Sign in with your new password.',
   password_updated: 'Your password was updated.',
   profile_updated: 'Your profile was saved.',
@@ -27,6 +27,7 @@ const errors: Record<string, string> = {
   signup_failed: 'We could not create your account. Check your work email or contact PDC for help.',
   signup_rate_limit: 'Too many confirmation emails were requested. Wait and try again.',
   invalid_credentials: 'Sign-in failed. Check your email and password.',
+  invalid_code: 'Check the email address and code. If the code expired, request a new one.',
   invalid_link: 'This link is invalid or has expired. Request a new link.',
   expired_link: 'This link has expired. Request a new link.',
   invalid_password: 'Enter matching passwords that meet the requirements.',

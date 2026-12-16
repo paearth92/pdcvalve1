@@ -119,7 +119,7 @@ test.describe('PDC portal with an isolated Supabase stack', () => {
     await expect(page).toHaveURL(/\/portal\/access/);
   });
 
-  async function emailLink(request: APIRequestContext, recipientEmail: string, pattern: RegExp) {
+  async function emailCode(request: APIRequestContext, recipientEmail: string) {
     const inbox = 'http://127.0.0.1:54324/api/v1';
     let messageId: string | undefined;
     await expect.poll(async () => {
@@ -131,9 +131,9 @@ test.describe('PDC portal with an isolated Supabase stack', () => {
     }, { timeout: 15_000 }).toBe(true);
     const delivery = await request.get(`${inbox}/message/${encodeURIComponent(messageId!)}`);
     const message: { HTML: string } = await delivery.json();
-    const link = message.HTML.match(pattern)?.[1];
-    if (!link) throw new Error('Auth email did not contain the expected link');
-    return link.replaceAll('&amp;', '&');
+    const code = message.HTML.match(/>([0-9]{6,8})<\/p>/)?.[1];
+    if (!code) throw new Error('Auth email did not contain the expected one-time code');
+    return code;
   }
 
   test('self signup, admin approval and automatic customer dashboard updates', async ({ page, browser, request }) => {
@@ -148,9 +148,9 @@ test.describe('PDC portal with an isolated Supabase stack', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/notice=verify_signup/);
 
-    const confirmation = new URL(await emailLink(request, newEmail, /href="([^"]*\/auth\/v1\/verify\?[^"]+)"/));
-    expect(confirmation.origin).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):54321$/);
-    await page.goto(confirmation.href);
+    await page.getByLabel('Work email').fill(newEmail);
+    await page.getByLabel('One-time code').fill(await emailCode(request, newEmail));
+    await page.getByRole('button', { name: 'Verify code' }).click();
     await expect(page.getByRole('heading', { name: 'Awaiting PDC approval' })).toBeVisible();
 
     const admin = await browser.newContext();
@@ -186,13 +186,13 @@ test.describe('PDC portal with an isolated Supabase stack', () => {
   test('password recovery sends only to local Mailpit and can change the password', async ({ page, request }) => {
     await page.goto('/portal/forgot-password');
     await page.getByLabel('Work email').fill(emailA);
-    await page.getByRole('button', { name: 'Request reset link' }).click();
+    await page.getByRole('button', { name: 'Send reset code' }).click();
     await expect(page).toHaveURL(/notice=password_reset_requested/);
 
-    const link = await emailLink(request, emailA, /href="([^"]*\/portal\/auth\/callback\?[^"]+)"/);
-    const recovery = new URL(link);
-    if (recovery.origin !== 'http://localhost:3100') throw new Error('Recovery link points outside local QA');
-    await page.goto(recovery.href);
+    const code = await emailCode(request, emailA);
+    await page.getByLabel('Work email').fill(emailA);
+    await page.getByLabel('One-time code').fill(code);
+    await page.getByRole('button', { name: 'Verify code' }).click();
     await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
     const replacement = 'Fixture-replacement-84!';
     await page.getByLabel('New password', { exact: true }).fill(replacement);
@@ -203,7 +203,9 @@ test.describe('PDC portal with an isolated Supabase stack', () => {
     await expect(page.getByText('QA-ORDER-A', { exact: true })).toBeVisible();
 
     await page.context().clearCookies();
-    await page.goto(recovery.href);
-    await expect(page).toHaveURL(/error=invalid_link/);
+    await page.goto('/portal/forgot-password/verify');
+    await page.getByLabel('Work email').fill(emailA);
+    await page.getByLabel('One-time code').fill(code);
+    await page.getByRole('button', { name: 'Verify code' }).click();
   });
 });

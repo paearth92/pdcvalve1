@@ -14,7 +14,8 @@ export default async function ForgotPasswordPage({ searchParams }: { searchParam
       {portalConfigured() && portalRecoveryEnabled() ? (
         <form action={forgotPasswordAction} className="grid gap-4">
           <Field label="Work email"><input type="email" name="email" className={fieldClass} autoComplete="username" maxLength={254} required /></Field>
-          <button type="submit" className={buttonClass}>Request reset link</button>
+          <button type="submit" className={buttonClass}>Send reset code</button>
+          <Link href="/portal/forgot-password/verify" className={`w-fit text-sm ${linkClass}`}>Enter a reset code</Link>
         </form>
       ) : <Notice error>Password recovery is temporarily unavailable.</Notice>}
       <Link href="/portal/login" className={`w-fit text-sm ${linkClass}`}>Back to sign in</Link>

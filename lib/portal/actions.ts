@@ -8,10 +8,11 @@ import { getPortalAccess, requirePortalStaff, type StaffPermission } from './aut
 import { portalSiteOrigin, safePortalPath } from './config';
 import { clearPortalCookies, portalClient, portalConfigured, portalServiceClient } from './db';
 import { hashInvitationToken, newInvitationToken, rememberPreparedInvitation } from './invitations';
-import { clearRecoverySession, hasRecoverySession, portalRecoveryEnabled } from './recovery';
+import { clearRecoverySession, hasRecoverySession, markRecoverySession, portalRecoveryEnabled } from './recovery';
 
 const uuid = z.string().uuid();
 const email = z.string().trim().email().max(254).transform(value => value.toLowerCase());
+const emailCode = z.string().trim().regex(/^\d{6,8}$/);
 const reason = z.string().trim().min(1).max(1000);
 const password = z.string().min(12).refine(value => Buffer.byteLength(value, 'utf8') <= 72);
 const date = z.string().date();
@@ -92,9 +93,10 @@ export async function loginAction(form: FormData) {
 
 export async function signUpAction(form: FormData) {
   const path = '/portal/signup';
+  const verifyPath = '/portal/verify-email';
   const origin = portalSiteOrigin();
   if (!portalConfigured() || !origin) feedback(path, 'error', 'portal_unavailable');
-  if (field(form, 'website').trim()) feedback('/portal/login', 'notice', 'verify_signup');
+  if (field(form, 'website').trim()) feedback(verifyPath, 'notice', 'verify_signup');
   const input = z.object({
     contact_name: z.string().trim().min(2).max(160),
     company_name: z.string().trim().min(2).max(200),
@@ -124,7 +126,36 @@ export async function signUpAction(form: FormData) {
     feedback(path, 'error', error.code === 'over_email_send_rate_limit' ? 'signup_rate_limit' : 'signup_failed');
   }
   if (data.session) redirect('/portal');
-  feedback('/portal/login', 'notice', 'verify_signup');
+  feedback(verifyPath, 'notice', 'verify_signup');
+}
+
+export async function verifySignupCodeAction(form: FormData) {
+  const path = '/portal/verify-email';
+  if (!portalConfigured()) feedback(path, 'error', 'portal_unavailable');
+  const input = z.object({ email, token: emailCode }).safeParse({
+    email: field(form, 'email'), token: field(form, 'code'),
+  });
+  if (!input.success) feedback(path, 'error', 'invalid_code');
+  const client = await portalClient();
+  const { data, error } = await client.auth.verifyOtp({ ...input.data, type: 'email' });
+  if (error || !data.user?.email_confirmed_at) feedback(path, 'error', 'invalid_code');
+  await clearRecoverySession();
+  redirect('/portal');
+}
+
+export async function resendSignupCodeAction(form: FormData) {
+  const path = '/portal/verify-email';
+  const origin = portalSiteOrigin();
+  if (!portalConfigured() || !origin) feedback(path, 'error', 'portal_unavailable');
+  const address = email.safeParse(field(form, 'email'));
+  if (!address.success) feedback(path, 'error', 'invalid_input');
+  const client = await portalClient();
+  await client.auth.resend({
+    type: 'signup',
+    email: address.data,
+    options: { emailRedirectTo: new URL('/portal/auth/callback', origin).href },
+  });
+  feedback(path, 'notice', 'verify_signup');
 }
 
 export async function reviewPortalAccessRequestAction(form: FormData) {
@@ -167,7 +198,22 @@ export async function forgotPasswordAction(form: FormData) {
     redirectTo: new URL('/portal/auth/callback', origin).href,
   });
   // Account existence and provider responses are never reflected back to callers.
-  feedback(path, 'notice', 'password_reset_requested');
+  feedback('/portal/forgot-password/verify', 'notice', 'password_reset_requested');
+}
+
+export async function verifyRecoveryCodeAction(form: FormData) {
+  const path = '/portal/forgot-password/verify';
+  if (!portalConfigured() || !portalRecoveryEnabled()) feedback(path, 'error', 'portal_unavailable');
+  const input = z.object({ email, token: emailCode }).safeParse({
+    email: field(form, 'email'), token: field(form, 'code'),
+  });
+  if (!input.success) feedback(path, 'error', 'invalid_code');
+  const client = await portalClient();
+  const { error } = await client.auth.verifyOtp({ ...input.data, type: 'recovery' });
+  if (!error && await markRecoverySession(client)) redirect('/portal/reset-password');
+  await clearRecoverySession();
+  if (!error) await client.auth.signOut({ scope: 'local' });
+  feedback(path, 'error', 'invalid_code');
 }
 
 export async function resetPasswordAction(form: FormData) {
