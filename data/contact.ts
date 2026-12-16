@@ -39,3 +39,12 @@ export const contactData: ContactData = {
   mapUrl: null,
   directionsUrl: null,
 };
+export const contactInquiryTypes = [
+  { value: 'general', label: 'General Question' },
+  { value: 'product', label: 'Product Information' },
+  { value: 'engineering', label: 'Engineering Assistance' },
+  { value: 'documentation', label: 'Documentation Request' },
+  { value: 'distributor', label: 'Distributor Inquiry' },
+  { value: 'order', label: 'Existing Order' },
+  { value: 'other', label: 'Other' },
+];

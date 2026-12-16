@@ -1,21 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { Mail, Phone, MapPin, ArrowRight, FileText, AlertCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowRight, AlertCircle } from 'lucide-react';
 import { FormField, FormTextArea, FormSelect } from '@/components/rfq/FormField';
-import { contactData } from '@/data/contact';
-import { siteConfig } from '@/data/site';
-import RFQButton from '@/components/rfq/RFQButton';
-
-const inquiryTypes = [
-  { value: 'general', label: 'General Question' },
-  { value: 'product', label: 'Product Information' },
-  { value: 'engineering', label: 'Engineering Assistance' },
-  { value: 'documentation', label: 'Documentation Request' },
-  { value: 'distributor', label: 'Distributor Inquiry' },
-  { value: 'order', label: 'Existing Order' },
-  { value: 'other', label: 'Other' },
-];
+import { contactData, contactInquiryTypes } from '@/data/contact';
+import { submitInquiry } from '@/lib/submit-inquiry';
 
 interface ContactFormState {
   firstName: string;
@@ -57,6 +46,11 @@ export default function ContactForm() {
   });
   const [errors, setErrors] = useState<ContactErrors>({});
   const [attempted, setAttempted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [receipt, setReceipt] = useState<Awaited<ReturnType<typeof submitInquiry>> | null>(null);
+  const [sendError, setSendError] = useState('');
+  const submissionId = useRef('');
+  const website = useRef<HTMLInputElement>(null);
 
   const update = (field: keyof ContactFormState, value: string) => {
     setData((prev) => ({ ...prev, [field]: value }));
@@ -65,14 +59,22 @@ export default function ContactForm() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending || receipt) return;
     const validationErrors = validate(data);
     setErrors(validationErrors);
     setAttempted(true);
-    if (Object.keys(validationErrors).length === 0) {
-      // No backend endpoint — do not claim success.
-      // User should use the displayed contact options instead.
+    setSendError('');
+    if (Object.keys(validationErrors).length) return;
+    setSending(true);
+    try {
+      submissionId.current ||= crypto.randomUUID();
+      setReceipt(await submitInquiry({ type: 'contact', ...data }, submissionId.current, website.current?.value ?? ''));
+    } catch (error) {
+      setSendError(error instanceof Error && error.name === 'Error' ? error.message : `Please retry or email ${contactData.generalEmail}.`);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -80,6 +82,7 @@ export default function ContactForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <input type="text" name="website" ref={website} tabIndex={-1} autoComplete="off" hidden />
       {attempted && hasErrors && (
         <div
           className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3"
@@ -151,7 +154,7 @@ export default function ContactForm() {
         label="Inquiry Type"
         required
         placeholder="Select an inquiry type"
-        options={inquiryTypes}
+        options={contactInquiryTypes}
         value={data.inquiryType}
         onChange={(e) => update('inquiryType', e.target.value)}
         error={errors.inquiryType}
@@ -167,33 +170,18 @@ export default function ContactForm() {
         placeholder="How can we help you?"
       />
 
-      <div className="rounded-lg border border-brand-green-dark/10 bg-brand-light-bg/50 px-4 py-3">
-        <p className="text-xs leading-relaxed text-brand-steel/70">
-          <FileText className="mr-1.5 inline h-3.5 w-3.5 text-brand-green" />
-          Online submission is not yet available. After completing the form,
-          please email your inquiry to{' '}
-          <a
-            href={`mailto:${contactData.generalEmail}`}
-            className="font-semibold text-brand-green-dark underline hover:text-brand-green"
-          >
-            {contactData.generalEmail}
-          </a>{' '}
-          or call{' '}
-          <a
-            href={`tel:${contactData.phone}`}
-            className="font-semibold text-brand-green-dark underline hover:text-brand-green"
-          >
-            {contactData.phone}
-          </a>
-          .
-        </p>
-      </div>
+      {sendError && <p role="alert" className="text-sm text-red-700">{sendError}</p>}
+      {receipt && <p role="status" className="text-sm font-semibold text-brand-green-dark">
+        PDC Sales received your inquiry. Reference {receipt.reference}.{' '}
+        {receipt.receiptSent ? 'We sent a confirmation to your email address.' : 'The email confirmation could not be sent.'}
+      </p>}
 
       <button
         type="submit"
+        disabled={sending || receipt !== null}
         className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand-green px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-brand-green-dark hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:w-auto"
       >
-        Prepare Inquiry
+        {sending ? 'Sending…' : receipt ? 'Inquiry sent' : 'Send Inquiry'}
         <ArrowRight className="h-4 w-4" />
       </button>
     </form>

@@ -103,7 +103,6 @@ export default function RFQDialog() {
           productFamily={productContext.productFamily}
           product={productContext.product}
           series={productContext.series}
-          onSubmit={() => {}}
           onClose={closeRFQ}
         />
       </div>

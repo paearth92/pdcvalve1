@@ -100,26 +100,7 @@ export const RFQ_STEPS: RFQStep[] = [
   },
 ];
 
-export const ACCEPTED_FILE_TYPES = [
-  'application/pdf',
-  'image/vnd.dwg',
-  'application/acad',
-  'application/x-autocad',
-  'model/step',
-  'application/step',
-  'application/x-step',
-  'application/iges',
-  'application/x-iges',
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-  'application/zip',
-  'application/x-zip-compressed',
-  'application/x-compressed',
-];
-
 export const ACCEPTED_EXTENSIONS = '.pdf,.dwg,.step,.stp,.iges,.igs,.cad,.png,.jpg,.jpeg,.gif,.webp,.zip';
 
-export const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+export const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
 export const MAX_FILES = 8;

@@ -18,6 +18,7 @@ import {
 import { cn } from '@/lib/utils';
 import { FormField, FormTextArea, FormSelect } from '@/components/rfq/FormField';
 import FileUpload from '@/components/rfq/FileUpload';
+import { submitInquiry } from '@/lib/submit-inquiry';
 import { siteConfig } from '@/data/site';
 import { productFamilies } from '@/data/site';
 import { industries } from '@/data/site';
@@ -125,7 +126,6 @@ export interface RFQFormProps {
   productFamily?: string;
   product?: string;
   series?: string;
-  onSubmit: () => void;
   onClose: () => void;
 }
 
@@ -133,7 +133,6 @@ export default function RFQForm({
   productFamily,
   product,
   series,
-  onSubmit,
   onClose,
 }: RFQFormProps) {
   const steps: RFQStep[] = RFQ_STEPS.slice(0, 4);
@@ -148,7 +147,11 @@ export default function RFQForm({
   });
   const [attachments, setAttachments] = useState<RFQAttachment[]>([]);
   const [errors, setErrors] = useState<RFQErrors>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [receipt, setReceipt] = useState<Awaited<ReturnType<typeof submitInquiry>> | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const submissionId = useRef('');
+  const website = useRef<HTMLInputElement>(null);
 
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -178,7 +181,8 @@ export default function RFQForm({
     setErrors({});
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
+    if (sending) return;
     if (currentStep.id === 'project-info') {
       const errs = validateProjectInfo(projectInfo);
       if (hasErrors(errs)) return setErrors(errs);
@@ -188,8 +192,17 @@ export default function RFQForm({
       if (hasErrors(errs)) return setErrors(errs);
     }
     if (currentStep.id === 'review') {
-      setSubmitted(true);
-      onSubmit();
+      setSendError('');
+      setSending(true);
+      try {
+        submissionId.current ||= crypto.randomUUID();
+        setReceipt(await submitInquiry({ type: 'quote', project: projectInfo, requirements, series },
+          submissionId.current, website.current?.value ?? '', attachments.map((item) => item.file)));
+      } catch (error) {
+        setSendError(error instanceof Error && error.name === 'Error' ? error.message : `Please retry or email ${siteConfig.email}.`);
+      } finally {
+        setSending(false);
+      }
       return;
     }
 
@@ -222,7 +235,7 @@ export default function RFQForm({
   const handleRemoveFile = (id: string) =>
     setAttachments((prev) => prev.filter((a) => a.id !== id));
 
-  if (submitted) return <ConfirmationStep onClose={onClose} />;
+  if (receipt) return <ConfirmationStep onClose={onClose} receipt={receipt} />;
 
   const contextLabel = [productFamily, product, series && `Series ${series}`]
     .filter(Boolean)
@@ -424,10 +437,13 @@ export default function RFQForm({
         </div>
 
         {/* Footer */}
+        <input type="text" name="website" ref={website} tabIndex={-1} autoComplete="off" hidden />
+        {sendError && <p role="alert" className="px-5 pt-3 text-sm text-red-700 sm:px-8">{sendError}</p>}
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-brand-green-dark/10 bg-white px-5 py-4 sm:px-8">
           <button
             type="button"
             onClick={stepIndex === 0 ? onClose : handleBack}
+            disabled={sending}
             className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-brand-graphite/70 transition-colors hover:bg-brand-light-bg hover:text-brand-green-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -437,9 +453,10 @@ export default function RFQForm({
           <button
             type="button"
             onClick={handleNext}
+            disabled={sending}
             className="inline-flex items-center gap-2 rounded-lg bg-brand-green px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-brand-green-dark hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-green/25"
           >
-            {currentStep.id === 'review' ? 'Prepare Request' : 'Continue'}
+            {sending ? 'Sending…' : currentStep.id === 'review' ? 'Send Quote Request' : 'Continue'}
             {currentStep.id === 'review' ? (
               <Check className="h-4 w-4" />
             ) : (
@@ -919,17 +936,21 @@ function ReviewSection({
 }
 
 // ─── Completion ────────────────────────────────────────────────────
-function ConfirmationStep({ onClose }: { onClose: () => void }) {
+function ConfirmationStep({ onClose, receipt }: {
+  onClose: () => void;
+  receipt: Awaited<ReturnType<typeof submitInquiry>>;
+}) {
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 py-14 text-center">
       <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-green/10">
         <FileText className="h-8 w-8 text-brand-green" />
       </span>
       <h2 id="rfq-title" className="mt-6 text-2xl font-extrabold tracking-tight text-brand-green-dark">
-        Request Details Ready
+        Quote Request Sent
       </h2>
       <p className="mt-3 max-w-md text-[13.5px] leading-relaxed text-brand-graphite/70">
-        Thank you for preparing your request. Use either contact option below to continue with PDC Sales.
+        PDC Sales received your request. Reference {receipt.reference}.{' '}
+        {receipt.receiptSent ? 'We sent a confirmation to your email address.' : 'The email confirmation could not be sent.'}
       </p>
 
       <div className="mt-8 grid w-full max-w-md grid-cols-1 gap-3 sm:grid-cols-2">

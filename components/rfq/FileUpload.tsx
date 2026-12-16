@@ -5,9 +5,8 @@ import { UploadCloud, FileText, Image as ImageIcon, Archive, X, FileCode } from 
 import { cn } from '@/lib/utils';
 import type { RFQAttachment } from '@/types/rfq';
 import {
-  ACCEPTED_FILE_TYPES,
   ACCEPTED_EXTENSIONS,
-  MAX_FILE_SIZE,
+  MAX_ATTACHMENT_BYTES,
   MAX_FILES,
 } from '@/types/rfq';
 
@@ -26,10 +25,7 @@ function formatSize(bytes: number): string {
 }
 
 function isAccepted(file: File): boolean {
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-  const acceptedExts = ['pdf', 'dwg', 'step', 'stp', 'iges', 'igs', 'cad', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'zip'];
-  if (acceptedExts.includes(ext)) return true;
-  return ACCEPTED_FILE_TYPES.includes(file.type);
+  return ACCEPTED_EXTENSIONS.split(',').includes(`.${file.name.split('.').pop()?.toLowerCase()}`);
 }
 
 export default function FileUpload({
@@ -53,34 +49,30 @@ export default function FileUpload({
       const incoming = Array.from(files);
       const valid: File[] = [];
       const rejected: string[] = [];
+      let bytes = attachments.reduce((total, file) => total + file.size, 0);
 
       for (const file of incoming) {
         if (!isAccepted(file)) {
           rejected.push(`${file.name} (unsupported type)`);
           continue;
         }
-        if (file.size > MAX_FILE_SIZE) {
-          rejected.push(`${file.name} (exceeds 25 MB)`);
+        if (!file.size || bytes + file.size > MAX_ATTACHMENT_BYTES) {
+          rejected.push(`${file.name} (empty or exceeds the 4 MB total limit)`);
           continue;
         }
         valid.push(file);
+        bytes += file.size;
       }
 
       const remainingSlots = MAX_FILES - attachments.length;
-      if (valid.length > remainingSlots) {
-        valid.splice(remainingSlots);
-        setError(`Maximum ${MAX_FILES} files. Only the first ${remainingSlots} were added.`);
-      }
-
-      if (rejected.length > 0 && !error) {
-        setError(`Skipped: ${rejected.join(', ')}`);
-      }
+      rejected.push(...valid.splice(remainingSlots).map((file) => `${file.name} (maximum ${MAX_FILES} files)`));
+      if (rejected.length > 0) setError(`Skipped: ${rejected.join(', ')}`);
 
       if (valid.length > 0) {
         onAdd(valid);
       }
     },
-    [attachments.length, onAdd, error],
+    [attachments, onAdd],
   );
 
   const handleDrop = useCallback(
@@ -134,7 +126,7 @@ export default function FileUpload({
             Drag and drop files here, or click to browse
           </p>
           <p className="mt-1 text-xs text-brand-steel/60">
-            PDF, DWG, STEP, CAD, Images, ZIP — up to 25 MB each, max {MAX_FILES} files
+            PDF, DWG, STEP, CAD, images or ZIP. Up to {MAX_FILES} files and 4 MB total.
           </p>
         </div>
         <input
