@@ -97,7 +97,7 @@ export const productFamilies: ProductFamily[] = [
   {
     name: 'Butterfly Valves',
     slug: 'butterfly-valves',
-    cardImage: '/images/products/family-catalog/butterfly-valves.png',
+    cardImage: '/images/products/family-catalog/butterfly-valves-cad.webp',
     cardImageAlt: 'PDC butterfly valves in several body configurations',
     description:
       'Industrial butterfly valves for reliable shutoff, isolation, and general process service.',
