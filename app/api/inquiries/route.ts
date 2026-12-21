@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { siteConfig } from '@/data/site';
 import { contactInquiryTypes } from '@/data/contact';
 import { ACCEPTED_EXTENSIONS, MAX_FILES, MAX_ATTACHMENT_BYTES } from '@/types/rfq';
+import { verifyInquiry } from '@/lib/inquiry-verification';
 import { inquiryFields, renderInquiryEmail } from '@/lib/website-inquiry-email';
 
 const field = z.string().trim().max(500);
@@ -73,6 +74,13 @@ export async function POST(request: Request) {
   if (files.length > MAX_FILES || (inquiry.type === 'contact' && files.length)) {
     return failure('Invalid attachments.', 400);
   }
+  const verification = await verifyInquiry(form.get('verificationToken'), {
+    secret: process.env.PDC_TURNSTILE_SECRET_KEY,
+    hostnames: (process.env.PDC_TURNSTILE_HOSTNAMES ?? 'pdcvalve.com,www.pdcvalve.com')
+      .split(',').map((host) => host.trim()).filter(Boolean),
+  });
+  if (verification === 'unavailable') return unavailable();
+  if (verification !== 'verified') return failure('Please complete the security check and try again.', 422);
   const attachments: { filename: string; content: string }[] = [];
   let total = 0;
   for (const file of files) {
