@@ -93,6 +93,12 @@ export async function POST(request: Request) {
     attachments.push({ filename: file.name, content: Buffer.from(await file.arrayBuffer()).toString('base64') });
   }
 
+  const reference = `PDC-${submissionId.data.slice(0, 8).toUpperCase()}`;
+  // QA verifies the real browser challenge and attachment handling without sending mail.
+  if (process.env.VERCEL_ENV === 'preview' && process.env.PDC_INQUIRY_PREVIEW_DRY_RUN === '1') {
+    return Response.json({ ok: true, reference: `QA-${reference}`, receiptSent: false });
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.PDC_INQUIRY_FROM_EMAIL;
   if (!apiKey || !from) return unavailable();
@@ -103,7 +109,6 @@ export async function POST(request: Request) {
     : undefined;
   if (preview && !previewRecipient) return unavailable();
 
-  const reference = `PDC-${submissionId.data.slice(0, 8).toUpperCase()}`;
   const customer = inquiry.type === 'quote' ? inquiry.project.email : inquiry.email;
   const sections = inquiry.type === 'quote'
     ? [
