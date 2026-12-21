@@ -44,28 +44,32 @@ export default function InquiryVerification({ onToken }: { onToken: (token: stri
     if (!sitekey) return;
     let active = true;
     let cleanup: (() => void) | undefined;
+    const timer = window.setTimeout(() => { if (active) setFailed(true); }, 15000);
+    const stopTimer = () => window.clearTimeout(timer);
     getTurnstile().then((turnstile) => {
       if (!active || !container.current) return;
       const id = turnstile.render(container.current, {
         sitekey,
         action: INQUIRY_ACTION,
-        appearance: 'interaction-only',
+        appearance: 'always',
+        execution: 'render',
         size: 'flexible',
         'response-field': false,
         'refresh-expired': 'auto',
         'refresh-timeout': 'auto',
-        callback: (token: string) => { setFailed(false); onToken(token); },
+        callback: (token: string) => { stopTimer(); setFailed(false); onToken(token); },
         'expired-callback': () => onToken(''),
-        'timeout-callback': () => { onToken(''); setFailed(true); },
-        'error-callback': () => { onToken(''); setFailed(true); },
+        'timeout-callback': () => { stopTimer(); onToken(''); setFailed(true); },
+        'error-callback': () => { stopTimer(); onToken(''); setFailed(true); },
       });
       cleanup = () => turnstile.remove(id);
     }).catch(() => {
+      stopTimer();
       if (!active) return;
       onToken('');
       setFailed(true);
     });
-    return () => { active = false; cleanup?.(); };
+    return () => { active = false; stopTimer(); cleanup?.(); };
   }, [onToken, attempt]);
 
   return (
