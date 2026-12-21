@@ -18,6 +18,7 @@ import {
 import { cn } from '@/lib/utils';
 import { FormField, FormTextArea, FormSelect } from '@/components/rfq/FormField';
 import FileUpload from '@/components/rfq/FileUpload';
+import InquiryVerification from '@/components/shared/InquiryVerification';
 import { submitInquiry } from '@/lib/submit-inquiry';
 import { siteConfig } from '@/data/site';
 import { productFamilies } from '@/data/site';
@@ -150,6 +151,8 @@ export default function RFQForm({
   const [receipt, setReceipt] = useState<Awaited<ReturnType<typeof submitInquiry>> | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
+  const [verificationToken, setVerificationToken] = useState('');
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
   const submissionId = useRef('');
   const website = useRef<HTMLInputElement>(null);
 
@@ -177,6 +180,7 @@ export default function RFQForm({
 
   const goToStep = (index: number) => {
     if (index > maxReached) return;
+    if (index !== stepIndex) { setVerificationToken(''); setSendError(''); }
     setStepIndex(index);
     setErrors({});
   };
@@ -192,13 +196,16 @@ export default function RFQForm({
       if (hasErrors(errs)) return setErrors(errs);
     }
     if (currentStep.id === 'review') {
+      if (!verificationToken) return setSendError('Please complete the security check before sending.');
       setSendError('');
       setSending(true);
       try {
         submissionId.current ||= crypto.randomUUID();
         setReceipt(await submitInquiry({ type: 'quote', project: projectInfo, requirements, series },
-          submissionId.current, website.current?.value ?? '', attachments.map((item) => item.file)));
+          submissionId.current, website.current?.value ?? '', verificationToken, attachments.map((item) => item.file)));
       } catch (error) {
+        setVerificationToken('');
+        setVerificationAttempt((n) => n + 1);
         setSendError(error instanceof Error && error.name === 'Error' ? error.message : `Please retry or email ${siteConfig.email}.`);
       } finally {
         setSending(false);
@@ -214,6 +221,8 @@ export default function RFQForm({
 
   const handleBack = () => {
     if (stepIndex > 0) {
+      setVerificationToken('');
+      setSendError('');
       setStepIndex(stepIndex - 1);
       setErrors({});
     }
@@ -438,6 +447,7 @@ export default function RFQForm({
 
         {/* Footer */}
         <input type="text" name="website" ref={website} tabIndex={-1} autoComplete="off" hidden />
+        {currentStep.id === 'review' && <div className="px-5 pt-3 sm:px-8"><InquiryVerification key={verificationAttempt} onToken={setVerificationToken} /></div>}
         {sendError && <p role="alert" className="px-5 pt-3 text-sm text-red-700 sm:px-8">{sendError}</p>}
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-brand-green-dark/10 bg-white px-5 py-4 sm:px-8">
           <button

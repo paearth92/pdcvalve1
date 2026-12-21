@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { siteConfig } from '@/data/site';
 import { contactInquiryTypes } from '@/data/contact';
 import { ACCEPTED_EXTENSIONS, MAX_FILES, MAX_ATTACHMENT_BYTES } from '@/types/rfq';
+import { verifyInquiry } from '@/lib/inquiry-verification';
 import { inquiryFields, renderInquiryEmail } from '@/lib/website-inquiry-email';
 
 const field = z.string().trim().max(500);
@@ -73,6 +74,13 @@ export async function POST(request: Request) {
   if (files.length > MAX_FILES || (inquiry.type === 'contact' && files.length)) {
     return failure('Invalid attachments.', 400);
   }
+  const verification = await verifyInquiry(form.get('verificationToken'), {
+    secret: process.env.PDC_TURNSTILE_SECRET_KEY,
+    hostnames: (process.env.PDC_TURNSTILE_HOSTNAMES ?? 'pdcvalve.com,www.pdcvalve.com')
+      .split(',').map((host) => host.trim()).filter(Boolean),
+  });
+  if (verification === 'unavailable') return unavailable();
+  if (verification !== 'verified') return failure('Please complete the security check and try again.', 422);
   const attachments: { filename: string; content: string }[] = [];
   let total = 0;
   for (const file of files) {
@@ -85,11 +93,22 @@ export async function POST(request: Request) {
     attachments.push({ filename: file.name, content: Buffer.from(await file.arrayBuffer()).toString('base64') });
   }
 
+  const reference = `PDC-${submissionId.data.slice(0, 8).toUpperCase()}`;
+  // QA verifies the real browser challenge and attachment handling without sending mail.
+  if (process.env.VERCEL_ENV === 'preview' && process.env.PDC_INQUIRY_PREVIEW_DRY_RUN === '1') {
+    return Response.json({ ok: true, reference: `QA-${reference}`, receiptSent: false });
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.PDC_INQUIRY_FROM_EMAIL;
   if (!apiKey || !from) return unavailable();
+  // Preview builds must never email Sales or independently supplied addresses.
+  const preview = process.env.VERCEL_ENV === 'preview';
+  const previewRecipient = preview
+    ? z.email().safeParse(process.env.PDC_INQUIRY_PREVIEW_EMAIL).data
+    : undefined;
+  if (preview && !previewRecipient) return unavailable();
 
-  const reference = `PDC-${submissionId.data.slice(0, 8).toUpperCase()}`;
   const customer = inquiry.type === 'quote' ? inquiry.project.email : inquiry.email;
   const sections = inquiry.type === 'quote'
     ? [
@@ -109,16 +128,16 @@ export async function POST(request: Request) {
   }
   const accepted = await deliver(apiKey, submissionId.data, 'sales', {
     from,
-    to: [siteConfig.email],
-    reply_to: customer,
+    to: [previewRecipient ?? siteConfig.email],
+    reply_to: previewRecipient ?? customer,
     ...renderInquiryEmail({ kind: inquiry.type, audience: 'sales', reference, sections }),
     ...(attachments.length ? { attachments } : {}),
   });
   if (!accepted) return unavailable();
   const receiptSent = await deliver(apiKey, submissionId.data, 'customer', {
     from,
-    to: [customer],
-    reply_to: siteConfig.email,
+    to: [previewRecipient ?? customer],
+    reply_to: previewRecipient ?? siteConfig.email,
     ...renderInquiryEmail({ kind: inquiry.type, audience: 'customer', reference, sections }),
   });
   return Response.json({ ok: true, reference, receiptSent });

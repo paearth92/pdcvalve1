@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { ArrowRight, AlertCircle } from 'lucide-react';
 import { FormField, FormTextArea, FormSelect } from '@/components/rfq/FormField';
 import { contactData, contactInquiryTypes } from '@/data/contact';
+import InquiryVerification from '@/components/shared/InquiryVerification';
 import { submitInquiry } from '@/lib/submit-inquiry';
 
 interface ContactFormState {
@@ -49,6 +50,8 @@ export default function ContactForm() {
   const [sending, setSending] = useState(false);
   const [receipt, setReceipt] = useState<Awaited<ReturnType<typeof submitInquiry>> | null>(null);
   const [sendError, setSendError] = useState('');
+  const [verificationToken, setVerificationToken] = useState('');
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
   const submissionId = useRef('');
   const website = useRef<HTMLInputElement>(null);
 
@@ -67,11 +70,14 @@ export default function ContactForm() {
     setAttempted(true);
     setSendError('');
     if (Object.keys(validationErrors).length) return;
+    if (!verificationToken) return setSendError('Please complete the security check before sending.');
     setSending(true);
     try {
       submissionId.current ||= crypto.randomUUID();
-      setReceipt(await submitInquiry({ type: 'contact', ...data }, submissionId.current, website.current?.value ?? ''));
+      setReceipt(await submitInquiry({ type: 'contact', ...data }, submissionId.current, website.current?.value ?? '', verificationToken));
     } catch (error) {
+      setVerificationToken('');
+      setVerificationAttempt((n) => n + 1);
       setSendError(error instanceof Error && error.name === 'Error' ? error.message : `Please retry or email ${contactData.generalEmail}.`);
     } finally {
       setSending(false);
@@ -170,6 +176,7 @@ export default function ContactForm() {
         placeholder="How can we help you?"
       />
 
+      {!receipt && <InquiryVerification key={verificationAttempt} onToken={setVerificationToken} />}
       {sendError && <p role="alert" className="text-sm text-red-700">{sendError}</p>}
       {receipt && <p role="status" className="text-sm font-semibold text-brand-green-dark">
         PDC Sales received your inquiry. Reference {receipt.reference}.{' '}
