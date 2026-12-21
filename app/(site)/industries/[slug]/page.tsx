@@ -22,7 +22,7 @@ export async function generateMetadata({
     title: industry.seo.title,
     description: industry.seo.description,
     alternates: {
-      canonical: industry.seo.canonicalUrl,
+      canonical: `/industries/${industry.slug}`,
     },
     openGraph: {
       title: industry.seo.openGraph?.title ?? industry.seo.title,

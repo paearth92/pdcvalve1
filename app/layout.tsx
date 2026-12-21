@@ -1,6 +1,7 @@
 import './globals.css';
 import type { Metadata } from 'next';
 import { Montserrat } from 'next/font/google';
+import { isPublishedSite, PDC_SITE_ORIGIN } from '@/lib/search-indexing';
 
 const montserrat = Montserrat({
   subsets: ['latin'],
@@ -9,13 +10,14 @@ const montserrat = Montserrat({
   display: 'swap',
 });
 
-const isProduction =
-  process.env.NODE_ENV === 'production' &&
-  (!process.env.NEXT_PUBLIC_VERCEL_ENV ||
-    process.env.NEXT_PUBLIC_VERCEL_ENV === 'production');
-
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.pdcvalve.com'),
+  metadataBase: new URL(PDC_SITE_ORIGIN),
+  ...(isPublishedSite ? {
+    verification: {
+      google: '4OcGNe7De0NqXJ333DEah5UxYwGS7eGpIR0tgEIDpiM',
+      other: { 'msvalidate.01': '1C92605D15119AE4152BC47EE564A0B4' },
+    },
+  } : {}),
   title: 'PDC Valve & Actuators | Precision Flow Control Solutions',
   description:
     'PDC Valve & Actuators designs and manufactures high-performance valves and actuators for industrial flow control applications worldwide.',
@@ -38,7 +40,7 @@ export const metadata: Metadata = {
       'High-performance valves and actuators for industrial flow control applications worldwide.',
     images: ['/images/pdc-logo.png'],
   },
-  robots: isProduction
+  robots: isPublishedSite
     ? { index: true, follow: true }
     : { index: false, follow: false },
 };

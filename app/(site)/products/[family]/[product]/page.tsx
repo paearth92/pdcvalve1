@@ -28,9 +28,7 @@ export async function generateMetadata({
   return {
     title,
     description,
-    ...(content.seo?.canonicalUrl
-      ? { canonical: content.seo.canonicalUrl }
-      : {}),
+    alternates: { canonical: `/products/${content.familySlug}/${content.slug}` },
     ...(content.seo?.noIndex ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       title: content.seo?.openGraph?.title || title,

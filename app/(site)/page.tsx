@@ -5,6 +5,8 @@ import IndustriesWeServe from '@/components/home/IndustriesWeServe';
 import WhyEngineersChoosePDC from '@/components/home/WhyEngineersChoosePDC';
 import { coreFunctions } from '@/data/site';
 
+export const metadata = { alternates: { canonical: '/' } };
+
 export default function Home() {
   return (
     <>
