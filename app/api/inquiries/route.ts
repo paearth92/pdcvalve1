@@ -96,6 +96,12 @@ export async function POST(request: Request) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.PDC_INQUIRY_FROM_EMAIL;
   if (!apiKey || !from) return unavailable();
+  // Preview builds must never email Sales or independently supplied addresses.
+  const preview = process.env.VERCEL_ENV === 'preview';
+  const previewRecipient = preview
+    ? z.email().safeParse(process.env.PDC_INQUIRY_PREVIEW_EMAIL).data
+    : undefined;
+  if (preview && !previewRecipient) return unavailable();
 
   const reference = `PDC-${submissionId.data.slice(0, 8).toUpperCase()}`;
   const customer = inquiry.type === 'quote' ? inquiry.project.email : inquiry.email;
@@ -117,16 +123,16 @@ export async function POST(request: Request) {
   }
   const accepted = await deliver(apiKey, submissionId.data, 'sales', {
     from,
-    to: [siteConfig.email],
-    reply_to: customer,
+    to: [previewRecipient ?? siteConfig.email],
+    reply_to: previewRecipient ?? customer,
     ...renderInquiryEmail({ kind: inquiry.type, audience: 'sales', reference, sections }),
     ...(attachments.length ? { attachments } : {}),
   });
   if (!accepted) return unavailable();
   const receiptSent = await deliver(apiKey, submissionId.data, 'customer', {
     from,
-    to: [customer],
-    reply_to: siteConfig.email,
+    to: [previewRecipient ?? customer],
+    reply_to: previewRecipient ?? siteConfig.email,
     ...renderInquiryEmail({ kind: inquiry.type, audience: 'customer', reference, sections }),
   });
   return Response.json({ ok: true, reference, receiptSent });
