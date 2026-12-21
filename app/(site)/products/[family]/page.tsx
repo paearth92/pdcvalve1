@@ -20,6 +20,7 @@ export async function generateMetadata({
   return {
     title: `${family.name} | PDC Valve & Actuators`,
     description: family.shortDescription,
+    alternates: { canonical: `/products/${family.slug}` },
   };
 }
 
