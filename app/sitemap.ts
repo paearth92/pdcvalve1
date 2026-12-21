@@ -36,5 +36,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
       ({ familySlug, slug }) => `/products/${familySlug}/${slug}`
     ),
   ];
-  return [...new Set(publicRoutes)].map((path) => ({ url: new URL(path, PDC_SITE_ORIGIN).href }));
+  return Array.from(new Set(publicRoutes)).map((path) => ({ url: new URL(path, PDC_SITE_ORIGIN).href }));
 }
