@@ -17,8 +17,7 @@ const nextConfig = {
     serverActions: { bodySizeLimit: '5mb' },
   },
   async redirects() {
-    // Preserve public URLs from the archived WordPress site's sitemap.
-    // Only redirect to a matching, published replacement; leave retired content alone.
+    // Exact replacements from the archived WordPress site.
     return [
       { source: '/category/butterfly-damper-valves', destination: '/products/butterfly-damper-valves', permanent: true },
       { source: '/category/butterfly-valves', destination: '/products/butterfly-valves', permanent: true },
@@ -50,6 +49,23 @@ const nextConfig = {
       { source: '/pdc-product/thread-end', destination: '/products/butterfly-damper-valves/thread-end', permanent: true },
       { source: '/pdc-product/triple-offset', destination: '/products/butterfly-valves/triple-offset', permanent: true },
       { source: '/request-a-quote', destination: '/contact', permanent: true },
+      // Category catalogs and helpful fallback destinations for retired public content.
+      // Use temporary redirects when there is no equivalent current page; keep the
+      // old privacy-policy URL separate until an accurate current policy is approved.
+      { source: '/combustion-air-control-usinghigh-temperature-dampers', destination: '/industries/power-generation', permanent: false },
+      { source: '/main-steam-flow-control-with-triple-offset-butterfly-valves', destination: '/products/butterfly-valves/triple-offset', permanent: false },
+      { source: '/pdc_product_category/automation', destination: '/product-finder', permanent: true },
+      { source: '/pdc_product_category/control', destination: '/product-finder', permanent: true },
+      { source: '/pdc_product_category/isolation', destination: '/product-finder', permanent: true },
+      { source: '/pdc_product_family/accessories', destination: '/company/engineering', permanent: false },
+      { source: '/pdc_product_family/check-valves', destination: '/contact', permanent: false },
+      { source: '/pdc-product/choke-valve', destination: '/contact', permanent: false },
+      { source: '/pdc-product/grooved-end', destination: '/contact', permanent: false },
+      { source: '/pdc-product/male-thread-end', destination: '/contact', permanent: false },
+      { source: '/pdc-product/plain-end', destination: '/contact', permanent: false },
+      { source: '/pdc-product/short-form-wafer', destination: '/contact', permanent: false },
+      { source: '/solutions', destination: '/industries', permanent: false },
+      { source: '/triple-offset-butterfly-valves-offer-tight-shutoff-and-easy-operation-in-steam-applications-replacing-gate-valves', destination: '/products/butterfly-valves/triple-offset', permanent: false },
     ];
   },
   async headers() {
